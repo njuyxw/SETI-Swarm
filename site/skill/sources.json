@@ -1,0 +1,78 @@
+{
+  "L": {
+    "name": "Green Bank · L 波段",
+    "url": "https://seti.berkeley.edu/listen2019/lband2019_events.csv",
+    "info": "https://seti.berkeley.edu/listen2019/opendata.html",
+    "bytes": 908918,
+    "sha": "86ffab24a0725d2f6b5f722973b8a419ac3eeaa3208ac1f18dd0e1f92ac9dcda",
+    "rows": 4522,
+    "sources": 818,
+    "files": 932,
+    "depth": 10,
+    "fields": "Source,FileID,Nevent,FreqMid,DriftBW,DriftRateMax,DriftRates,Freqs,SNR",
+    "access": "csv",
+    "use": "整表保留各组内事件频率、信噪比、漂移率和底层文件编号。",
+    "limit": "仅包含通过原研究筛选的事件组。未收录不等于没有信号。",
+    "root": "a2fd790d260edfe8232fcf6a729f9dc9ec4a8d9ad3c8564414bd0df58fafe9c3"
+  },
+  "S": {
+    "name": "Green Bank · S 波段",
+    "url": "https://seti.berkeley.edu/listen2019/sband2019_events.csv",
+    "info": "https://seti.berkeley.edu/listen2019/opendata.html",
+    "bytes": 357347,
+    "sha": "37e7f97b41dedfcdfb00c96805aee2ae148b51ccc64a534a9ba034c31e3950df",
+    "rows": 1572,
+    "sources": 494,
+    "files": 517,
+    "depth": 9,
+    "fields": "Source,FileID,Nevent,FreqMid,DriftBW,DriftRateMax,DriftRates,Freqs,SNR",
+    "access": "csv",
+    "use": "整表保留各组内事件频率、信噪比、漂移率和底层文件编号。",
+    "limit": "仅包含通过原研究筛选的事件组。未收录不等于没有信号。",
+    "root": "972d972cf064ec8615701242a848db80a0bf34f1ded06c5e700c7389793d30b4"
+  },
+  "P": {
+    "name": "Parkes · 10 厘米",
+    "url": "https://seti.berkeley.edu/listen2019/pks10cm2019_events.csv",
+    "info": "https://seti.berkeley.edu/listen2019/opendata.html",
+    "bytes": 10754,
+    "sha": "0cd55ee1f9af9aa382b827eb7b88106e730d0f50d8378e02947e54cfc096012a",
+    "rows": 60,
+    "sources": 20,
+    "files": 22,
+    "depth": 5,
+    "fields": "Source,FileID,Nevent,FreqMid,DriftBW,DriftRateMax,DriftRates,Freqs,SNR",
+    "access": "csv",
+    "use": "整表保留各组内事件频率、信噪比、漂移率和底层文件编号。",
+    "limit": "仅包含通过原研究筛选的事件组。未收录不等于没有信号。保留 Source 的 _S 后缀。",
+    "root": "55be6f4467594a8c3709117d2cd92155124c0123ff6be88e41fe229f251d0c90"
+  },
+  "BL": {
+    "name": "Breakthrough Listen · 观测档案",
+    "access": "archive",
+    "url": "https://breakthroughinitiatives.org/opendatasearch",
+    "info": "https://seti.berkeley.edu/bldr2/overview.html",
+    "fields": "目标、指向、观测时间、接收机、数据产品",
+    "use": "按观测目标和时间查原始资料，查看时频变化及可能的对照指向。",
+    "limit": "先确认文件大小和格式。部分观测文件很大，目录中出现的文件不保证都能下载。"
+  },
+  "NASA": {
+    "name": "NASA · 系外行星档案",
+    "access": "archive",
+    "url": "https://exoplanetarchive.ipac.caltech.edu/",
+    "info": "https://exoplanetarchive.ipac.caltech.edu/docs/TAP/usingTAP.html",
+    "fields": "pscomppars 表 · 主星、行星、坐标、周期、距离",
+    "use": "查宿主星和系统参数。可通过 TAP 按条件查询，建立独立样本。",
+    "limit": "核对别名、坐标、单位和参考文献。行星参数无法确认无线电来源。",
+    "endpoint": "https://exoplanetarchive.ipac.caltech.edu/TAP/sync"
+  },
+  "ML": {
+    "name": "Green Bank · 机器学习研究档案",
+    "access": "archive",
+    "url": "https://seti.berkeley.edu/ml_gbt/",
+    "info": "https://github.com/PetchMa/ML_GBT_SETI",
+    "fields": "目标清单、分析代码、候选片段、研究论文",
+    "use": "查看 820 颗近邻恒星的研究方法、入选资料和后续复观结论。",
+    "limit": "入选片段存在选择偏差。可能和其他研究共用同一次观测，后续未重新检出这些候选。"
+  }
+}
