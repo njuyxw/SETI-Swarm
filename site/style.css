@@ -753,3 +753,25 @@ body.atlasOpen{overflow:hidden}
   #target:not(:has(.switcher)) #doJob{margin-top:auto}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+
+/* Repository submissions */
+#proposal textarea[name="summary"]{height:142px;resize:vertical}
+#proposal input[name="github"]{font-family:var(--mono);font-size:13px}
+.summaryPreview{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--muted);font-size:13px;font-weight:400;margin-top:5px;line-height:1.65}
+.repoLink{display:inline-flex;gap:6px;align-items:center}
+.repoLink svg{width:15px;height:15px}
+@media(max-width:480px){
+  .bar,.brand,.head-actions{gap:6px}
+  .guide{padding:7px;position:relative}
+  .guide b:first-child{display:inline-flex}
+  .guide span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
+@media(max-width:375px){
+  .bar,.head-actions{gap:3px}
+  .brand{font-size:15px;gap:4px}
+  .brand img{width:24px;height:24px}
+  .stats>div{padding:12px 8px;gap:7px}
+  .stats svg{width:22px}
+  .stats>div>div{min-width:0}
+}
+dialog a.primary.githubGo{color:#fff;text-decoration:none}

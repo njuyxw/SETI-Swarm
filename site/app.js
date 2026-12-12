@@ -112,41 +112,92 @@ new ResizeObserver(paintSky).observe($('#hero'))
 let items=[],online=false,filter='all',shelfType='all',memoryOnly=false,disconnected=false
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const sourceLink=s=>'<a target="_blank" rel="noreferrer" href="'+esc(s)+'">'+esc(new URL(s).hostname)+' ↗</a>'
-const studies=()=>items.filter(x=>x.kind==='study')
+const repoName=url=>new URL(url).pathname.split('/').slice(1,3).join('/')
+// Supply display labels for link submissions without changing stored or exported records.
+function displayStudy(j){
+ return j.github?{...j,title:repoName(j.github),scope:j.star||'GitHub'}:j
+}
+const studies=()=>items.filter(x=>x.kind==='study').map(displayStudy)
+function studyHeading(j){
+ if(!j.github)return '<em>'+esc(j.scope||j.star)+'</em><strong>'+esc(j.title)+'</strong>'
+ return '<em>'+esc(j.star||'GitHub')+'</em><strong>'+esc(j.title)+'<span class="summaryPreview">'+esc(j.summary)+'</span></strong>'
+}
 const children=(j,kind)=>items.filter(x=>x.study===j.id&&x.kind===kind)
 const facts=j=>children(j,'receipt'),reviews=j=>children(j,'review')
 const starFor=id=>window.starIndex.find(s=>s.id===id)
 const stanceLabel=k=>({support:L('stanceSupport'),challenge:L('stanceChallenge'),unclear:L('stanceUnclear')})[k]
+const hosted=!!document.querySelector('meta[name="swarm-host"][content="github"]')
+const issueBase='https://github.com/njuyxw/SETI-Swarm/issues'
+function publishOnGitHub(record,packet){
+ let url,body
+ if(record.kind==='study'){
+  need(record.github,L('publicFormat'))
+  const old=studies().find(j=>j.github&&dedup(j)===dedup(record))
+  if(old){openStudy(old);return}
+  const target=record.star?'### Target\n'+record.star+'\n\n':''
+  body='### GitHub\n'+record.github+'\n\n'+target+'### Summary\n'+record.summary
+  url=new URL(issueBase+'/new')
+  url.searchParams.set('title','[Study] '+repoName(record.github)+(record.star?' · '+record.star:''))
+  url.searchParams.set('body',body)
+  if(url.href.length>1900)url.searchParams.delete('body')
+ }else{
+  const parent=studies().find(j=>j.id===record.study)
+  need(parent?.issue,L('errMissingStudy'))
+  body='```json\n'+JSON.stringify(packet)+'\n```'
+  need(body.length<=65000,L('publicLength'))
+  url=new URL(issueBase+'/'+parent.issue+'#issuecomment-new')
+ }
+ const manual=!url.searchParams.has('body')
+ openPanel('<em>GITHUB // SETI SWARM</em><h2>'+L('githubContinue')+'</h2><p>'+L(manual?'githubPaste':'githubConfirm')+'</p>'+
+   '<textarea id="prompt" readonly aria-label="GitHub Markdown"></textarea><div class="modalfoot">'+
+   '<button class="secondary" id="copy">'+icon('copy')+L('githubCopy')+'</button>'+
+   '<a class="primary githubGo" id="githubGo" rel="noopener noreferrer" target="_blank">'+L('githubOpen')+icon('upRight')+'</a></div>'+
+   '<p class="small">'+L('publicSync')+'</p>')
+ $('#prompt').value=body
+ $('#githubGo').href=url.href
+ $('#copy').onclick=copyGuide
+}
 const stateKey='seti-research-v2'
-const stateCode=j=>reviews(j).some(x=>x.stance==='challenge')?'debate':reviews(j).length?'review':'pending'
-const stateLabel=j=>({debate:L('statusChallenged'),review:L('statusUnderReview'),pending:L('statusPending')})[stateCode(j)]
+const stateCode=j=>j.labels?.includes('challenged')||reviews(j).some(x=>x.stance==='challenge')?'debate':reviews(j).length?'review':'pending'
+const stateLabel=j=>j.labels?.includes('reproduced')&&stateCode(j)!=='debate'?L('githubReproduced'):j.labels?.includes('inconclusive')&&stateCode(j)!=='debate'?L('stanceUnclear'):({debate:L('statusChallenged'),review:L('statusUnderReview'),pending:L('statusPending')})[stateCode(j)]
 const empty=(title,text,action,attr)=>'<div class="blank"><div><h3>'+title+'</h3><p>'+text+'</p></div><button class="secondary" '+attr+'>'+action+icon('right')+'</button></div>'
 const ds=id=>window.i18n.datasetInfo(id,catalog.datasets[id])
 
 function renderResearch(){
  const q=$('#query').value.toUpperCase().replaceAll(' ','')
- const list=studies().filter(j=>(filter==='all'||(filter==='fact'?facts(j).length:filter==='new'?!reviews(j).length:stateCode(j)==='debate'))&&((j.scope||j.star)+j.title).toUpperCase().replaceAll(' ','').includes(q))
+ const list=studies().filter(j=>(filter==='all'||(filter==='fact'?facts(j).length:filter==='new'?!reviews(j).length:stateCode(j)==='debate'))&&[j.scope,j.star,j.title,j.github,j.summary].join(' ').toUpperCase().replaceAll(' ','').includes(q))
  if(disconnected){
-  $('#state').textContent=L('stateDisconnected')
+  $('#state').textContent=L(hosted?'publicError':'stateDisconnected')
  }else{
-  const modeLbl=online?L('stateLocalServer'):memoryOnly?L('stateSessionOnly'):L('stateBrowserLocal')
+  const modeLbl=hosted?'GITHUB':online?L('stateLocalServer'):memoryOnly?L('stateSessionOnly'):L('stateBrowserLocal')
   $('#state').textContent=L('stateCount',modeLbl,studies().length)
  }
- $('#studies').innerHTML=list.map(j=>'<button class="entry" data-study="'+esc(j.id)+'"><em>'+esc(j.scope||j.star)+'</em><strong>'+esc(j.title)+'</strong><small>'+L('entryMeta',reviews(j).length,facts(j).length)+'</small><span class="status">'+stateLabel(j)+'</span>'+icon('upRight')+'</button>').join('')||
+ $('#studies').innerHTML=list.map(j=>'<button class="entry" data-study="'+esc(j.id)+'">'+studyHeading(j)+'<small>'+L('entryMeta',reviews(j).length,facts(j).length)+'</small><span class="status">'+stateLabel(j)+'</span>'+icon('upRight')+'</button>').join('')||
   (studies().length?'<p class="note">'+L('noMatchingStudies')+'</p>':empty(L('emptyBoardTitle'),L('emptyBoardText'),L('emptyBoardAction'),'data-new'))
  $('#proofs').innerHTML=items.filter(x=>x.kind==='receipt').map(x=>{
    const j=studies().find(s=>s.id===x.study)
-   return '<button class="entry" data-study="'+esc(j.id)+'"><em>'+esc(j.scope||j.star)+'</em><strong>'+esc(j.title)+'</strong><small>'+L('proofMeta',x.facts.length)+'</small><span class="status done">'+L('proofBadge')+'</span>'+icon('upRight')+'</button>'
+   return '<button class="entry" data-study="'+esc(j.id)+'">'+studyHeading(j)+'<small>'+L('proofMeta',x.facts.length)+'</small><span class="status done">'+L('proofBadge')+'</span>'+icon('upRight')+'</button>'
  }).join('')||empty(L('emptyProofTitle'),L('emptyProofText'),L('emptyProofAction'),'data-board')
  window.dispatchEvent(new Event('proofsync'))
 }
 async function syncResearch(){
+ if(hosted){
+  try{
+   const response=await fetch('research.json',{cache:'no-cache'})
+   const data=await response.json()
+   if(!response.ok||data.root!==catalog.root||!Array.isArray(data.items))throw Error()
+   items=data.items
+   disconnected=false
+  }catch{disconnected=true}
+  renderResearch()
+  return
+ }
  if(location.protocol.startsWith('http')){
   try{
    const r=await fetch('/api/research',{cache:'no-store'}),data=await r.json()
    if(data.root!==catalog.root)throw Error()
    online=true;disconnected=false;items=data.items;renderResearch();return
-  }catch{if(online){disconnected=true;$('#state').textContent=L('stateDisconnected');return}}
+  }catch{if(online){disconnected=true;$('#state').textContent=L(hosted?'publicError':'stateDisconnected');return}}
  }
  try{items=JSON.parse(localStorage.getItem(stateKey)||'[]')}catch{memoryOnly=true}
  renderResearch()
@@ -210,9 +261,13 @@ function guide(t=null,j=null,role='explore',start=null){
 function openStudy(j){
  const t=starFor(j.star)
  const pair=(k,v)=>'<h3>'+k+'</h3><p>'+esc(v)+'</p>'
+ const source=j.github?'<a class="repoLink" href="'+esc(j.github)+'" target="_blank" rel="noopener noreferrer">'+L('viewCode')+icon('upRight')+'</a>':sourceLink(j.source)
+ const discussion=j.issue?'<p class="small"><a target="_blank" rel="noopener noreferrer" href="'+issueBase+'/'+j.issue+'">'+L('githubDiscussion')+' #'+j.issue+' ↗</a> · @'+esc(j.author)+(j.labels.includes('featured')?' · '+L('githubFeatured'):'')+'</p>':''
+ const description=j.github?pair(L('summaryLabel'),j.summary)+'<p class="small">'+L('codeDisclaimer')+'</p>':
+   pair(L('studyPred'),j.prediction)+pair(L('studyMethod'),j.method)+pair(L('studyFalsifier'),j.falsifier)
  const factsView=facts(j).map(f=>'<div class="code">'+L('receiptHeader',esc(ds(f.band||'L').name))+'<br>'+f.facts.map(([id,[n,m,num,min,max,d]])=>'<strong>'+esc(id)+'</strong> · '+L('receiptRowSummary',n,num,m)+'<br>'+L('receiptFreqRange',(min/1e6).toFixed(6),(max/1e6).toFixed(6))+'<br>'+L('receiptMedianDrift',d/2e6)).join('<br>')+'</div>').join('')
  const notes=reviews(j).map(x=>'<article class="response"><em>'+stanceLabel(x.stance)+' · '+L('unreviewedTag')+'</em><p>'+esc(x.finding)+'</p><p>'+esc(x.method)+'</p>'+sourceLink(x.source)+'</article>').join('')
- openPanel('<em>'+esc(j.scope||t?.name)+' // '+stateLabel(j)+'</em><h2>'+esc(j.title)+'</h2><div class="tools"><button class="link" id="locate">'+L('studyLocate')+'</button>'+sourceLink(j.source)+'</div><p class="small">'+L('studyIdLabel',esc(j.id))+'</p>'+pair(L('studyPred'),j.prediction)+pair(L('studyMethod'),j.method)+pair(L('studyFalsifier'),j.falsifier)+'<div class="modalfoot"><button class="primary" id="test">'+L('studyBtnTest')+'</button><button class="secondary" id="oppose">'+L('studyBtnChallenge')+'</button></div><h3>'+L('studyReviewsHeading',reviews(j).length)+'</h3>'+(notes||'<p>'+L('studyNoReviews')+'</p>')+'<div class="tools"><button class="link" id="review">'+L('studyWriteReview')+'</button><button class="link" data-import>'+L('studyImportMat')+'</button></div><h3>'+L('studyReceiptsHeading',facts(j).length)+'</h3>'+(factsView||'<p>'+L('studyNoReceipts')+'</p>')+'<button class="link" id="proofGuide">'+L('studyProofGuide')+'</button><p class="small">'+L('studyProofFoot')+'</p>')
+ openPanel('<em>'+esc(j.scope||t?.name)+' // '+stateLabel(j)+'</em><h2>'+esc(j.title)+'</h2><div class="tools"><button class="link" id="locate">'+L('studyLocate')+'</button>'+source+'</div><p class="small">'+L('studyIdLabel',esc(j.id))+'</p>'+discussion+description+'<div class="modalfoot"><button class="primary" id="test">'+L('studyBtnTest')+'</button><button class="secondary" id="oppose">'+L('studyBtnChallenge')+'</button></div><h3>'+L('studyReviewsHeading',reviews(j).length)+'</h3>'+(notes||'<p>'+L('studyNoReviews')+'</p>')+'<div class="tools"><button class="link" id="review">'+L('studyWriteReview')+'</button><button class="link" data-import>'+L('studyImportMat')+'</button></div><h3>'+L('studyReceiptsHeading',facts(j).length)+'</h3>'+(factsView||'<p>'+L('studyNoReceipts')+'</p>')+'<button class="link" id="proofGuide">'+L('studyProofGuide')+'</button><p class="small">'+L('studyProofFoot')+'</p>')
  $('#locate').hidden=!t;$('#locate').onclick=()=>{dialog.close();window.locateTarget(t.id)}
  $('#test').onclick=()=>guide(t,j,'test');$('#oppose').onclick=()=>guide(t,j,'challenge')
  $('#review').onclick=()=>edit(j);$('#proofGuide').onclick=()=>guide(t,j,'receipt')
@@ -225,7 +280,20 @@ function getSchema(kind){
  const titles=L(kind==='study'?'schemaStudy':'schemaReview')
  return Object.fromEntries(Object.entries(schemaBounds[kind]).map(([k,[min,max]])=>[k,[titles[k],min,max]]))
 }
-function newStudy(t=null){edit(null,t)}
+function newStudy(t=null){
+ openPanel('<em>GITHUB // '+esc(t?.name||'SETI SWARM')+'</em><h2>'+L('shareTitle')+'</h2><p>'+L('shareHint')+'</p>'+
+  '<form id="proposal"><label>'+L('githubLabel')+
+  '<input name="github" type="url" required maxlength="2048" autocomplete="url" spellcheck="false" placeholder="https://github.com/owner/repo"></label>'+
+  '<label>'+L('summaryLabel')+'<textarea name="summary" required maxlength="4000" placeholder="'+L('summaryHint')+'"></textarea></label>'+
+  '<p class="small">'+L(hosted?'githubNote':'shareNote')+'</p><p class="result bad" id="err" role="alert" hidden></p>'+
+  '<div class="modalfoot"><button type="button" class="secondary" id="cancel">'+L('cancelBtn')+'</button>'+
+  '<button class="primary" type="submit">'+L(hosted?'githubContinue':'shareAction')+'</button></div></form>')
+ $('#cancel').onclick=()=>dialog.close()
+ $('#proposal').onsubmit=e=>{
+  e.preventDefault()
+  submitPacket({kind:'study',...(t?{star:t.id}:{}),...Object.fromEntries(new FormData(e.target))})
+ }
+}
 function edit(j,t){
  const kind=j?'review':'study', sc=getSchema(kind)
  openPanel('<em>'+(j?'REVIEW':'HYPOTHESIS')+' // '+esc(j?(j.scope||j.star):t?.name||L('guideAnyScope'))+'</em><h2>'+(j?L('editReviewTitle'):L('editStudyTitle'))+'</h2><p>'+(j?esc(j.title):L('editStudyHint'))+'</p><form id="proposal">'+(j?'<select name="stance" aria-label="'+L('stanceAria')+'"><option value="challenge">'+L('stanceChallenge')+'</option><option value="support">'+L('stanceSupport')+'</option><option value="unclear">'+L('stanceUnclear')+'</option></select>':t?'':'<label>'+L('scopeLabel')+'<input name="scope" required minlength="2" maxlength="105" placeholder="'+L('scopePlaceholder')+'"></label>')+
@@ -234,10 +302,32 @@ function edit(j,t){
  $('#proposal').onsubmit=e=>{e.preventDefault();submitPacket({kind,...(j?{study:j.id}:t?{star:t.id}:{}),...Object.fromEntries(new FormData(e.target))})}
 }
 const need=(ok,msg)=>{if(!ok)throw Error(msg||L('errInvalid'))}
+function checkCodeStudy(p){
+ need(Object.keys(p).every(k=>['kind','github','summary','star'].includes(k)),L('errSchema'))
+ if('star' in p)need(starFor(p.star),L('errStarMissing'))
+ need(typeof p.github==='string',L('errGithub'))
+ const raw=p.github.trim()
+ const match=/^https:\/\/github\.com\/([^?#]+)(\?[^#]*)?(#.*)?$/i.exec(raw)
+ need(match&&raw.length<=2048&&!/[\s\\\x00-\x1f\x7f]/.test(raw),L('errGithub'))
+ const parts=match[1].replace(/\/+$/,'').split('/')
+ const [owner,repo,...rest]=parts
+ need(parts.length>=2&&/^[A-Za-z0-9-]+$/.test(owner)&&/^[A-Za-z0-9_.-]+$/.test(repo),L('errGithub'))
+ need(!parts.some(s=>['','.','..'].includes(s.replace(/%2e/gi,'.'))),L('errGithub'))
+ need(!rest.length||(rest.length>=2&&['tree','blob','commit'].includes(rest[0])),L('errGithub'))
+ need(!match[2]||['?','?tab=readme-ov-file','?plain=1'].includes(match[2]),L('errGithub'))
+ if(!rest.length)parts[1]=repo.replace(/\.git$/,'')
+ need(!['','.','..'].includes(parts[1]),L('errGithub'))
+ const github='https://github.com/'+parts.join('/')+(match[2]||'')+(match[3]||'')
+ need(typeof p.summary==='string',L('errSummary'))
+ const summary=p.summary.replace(/\r\n?/g,'\n').trim()
+ need(summary&&[...summary].length<=4000&&!/[\x00-\x08\x0b-\x1f\x7f]/.test(summary),L('errSummary'))
+ return {...p,kind:'study',github,summary}
+}
 const hash=async bytes=>new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array(bytes)))
 const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')
 async function validate(p){
  need(p&&typeof p==='object'&&!Array.isArray(p))
+ if(('github' in p)&&(!('kind' in p)||p.kind==='study'))return checkCodeStudy(p)
  const allowed=p.kind==='receipt'?[...('band' in p?['band']:[]),'entries','facts','study']:p.kind==='study'?['scope' in p?'scope':'star',...Object.keys(schemaBounds.study)]:['stance','study',...Object.keys(schemaBounds.review)]
  need(['study','review','receipt'].includes(p.kind)&&JSON.stringify(Object.keys(p).sort())===JSON.stringify(['kind',...allowed].sort()),L('errSchema'))
  const j=studies().find(x=>x.id===p.study)
@@ -276,12 +366,17 @@ async function validate(p){
  return p
 }
 function dedup(p){
+ if(p.github){
+  const [owner,repo,...rest]=new URL(p.github).pathname.slice(1).split('/')
+  return JSON.stringify(['github',owner.toLowerCase(),repo.toLowerCase(),rest,p.star,p.summary.normalize('NFKC').toLowerCase().replace(/\s/g,'')])
+ }
  return JSON.stringify([p.kind,p.study||p.star||p.scope,p.band||'L',p.facts||(p.finding||p.prediction).normalize('NFKC').toLowerCase().replace(/\s/g,'')])
 }
 async function submitPacket(p){
  const err=$('#err')
  try{
   const record=await validate(p)
+  if(hosted){publishOnGitHub(record,p);return}
   let saved,created
   if(online){
    const r=await fetch('/api/research',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)})
@@ -297,7 +392,7 @@ async function submitPacket(p){
     renderResearch()
    }
   }
-  openStudy(saved.kind==='study'?saved:studies().find(x=>x.id===saved.study))
+  openStudy(saved.kind==='study'?displayStudy(saved):studies().find(x=>x.id===saved.study))
   box.insertAdjacentHTML('afterbegin','<div class="result">'+(created?(saved.kind==='receipt'?L('resReceiptSaved'):L('resStudySaved')):L('resDuplicate'))+(memoryOnly?L('resSessionSuffix'):'')+'</div>')
  }catch(e){if(err){err.hidden=false;err.textContent=e.message}else openPanel('<h2>'+L('submitFailedTitle')+'</h2><p>'+esc(e.message)+'</p>')}
 }

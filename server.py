@@ -1,5 +1,5 @@
 """Local-only SETI Swarm research notebook. Python 3.9+."""
-import http.server,json,os,sqlite3,sys,hashlib,uuid,unicodedata
+import http.server,json,os,re,sqlite3,sys,hashlib,uuid,unicodedata
 from pathlib import Path
 from urllib.parse import urlsplit
 ROOT=Path(__file__).resolve().parent
@@ -27,8 +27,46 @@ def db():
     c=sqlite3.connect(DB)
     c.execute('create table if not exists research(id text primary key, digest text unique, body text not null)')
     return c
+
+def normalize(value):
+    return ''.join(unicodedata.normalize('NFKC',value).casefold().split())
+
+def code_study(packet):
+    """Validate a GitHub reference without fetching or executing repository content."""
+    e.require(set(packet) - {'star'} == {'kind', 'github', 'summary'})
+    e.require(type(packet['github']) is str and type(packet['summary']) is str)
+    url = packet['github'].strip()
+    summary = packet['summary'].replace('\r\n', '\n').replace('\r', '\n').strip()
+    e.require(0 < len(summary) <= 4000 and not re.search(r'[\x00-\x08\x0b-\x1f\x7f]', summary))
+    e.require(len(url) <= 2048 and not re.search(r'[\s\\\x00-\x1f\x7f]', url))
+    u = urlsplit(url)
+    e.require(u.scheme == 'https' and u.netloc.lower() == 'github.com')
+    parts = u.path.strip('/').split('/')
+    e.require(len(parts) >= 2 and not u.path.startswith('//'))
+    owner, repo, *rest = parts
+    e.require(re.fullmatch(r'[A-Za-z0-9-]+', owner) and re.fullmatch(r'[A-Za-z0-9_.-]+', repo))
+    e.require(not any(s.lower().replace('%2e', '.') in ('', '.', '..') for s in parts))
+    e.require(not rest or (len(rest) >= 2 and rest[0] in ('tree', 'blob', 'commit')))
+    e.require(not u.query or u.query in ('tab=readme-ov-file', 'plain=1'))
+    if repo.endswith('.git') and not rest:
+        repo = repo[:-4]
+        e.require(repo not in ('', '.', '..'))
+    path = '/'.join([owner, repo, *rest])
+    body = dict(kind='study', github='https://github.com/' + path, summary=summary)
+    if u.query:
+        body['github'] += '?' + u.query
+    if u.fragment:
+        body['github'] += '#' + u.fragment
+    if 'star' in packet:
+        e.require(packet['star'] in stars)
+        body['star'] = packet['star']
+    identity = [owner.lower(), repo.lower(), rest, body.get('star'), normalize(summary)]
+    return body, ['github', *identity]
+
 def save(p):
     e.require(type(p) is dict)
+    if 'kind' not in p and 'github' in p:
+        p = dict(p, kind='study')
     kind=p['kind']
     with db() as con:
         if kind!='study':
@@ -46,6 +84,8 @@ def save(p):
             e.require(e.dump(facts)==e.dump(p['facts']) and (not study.get('star') or keys[0]==study['star']) and (keys[1:]==sorted(keys[1:]) if study.get('star') else keys==sorted(keys)) and len(set(keys))==len(keys))
             body=dict(kind=kind,study=p['study'],facts=facts,band=band,root=e.SOURCES[band]['root'])
             dedup=[kind,p['study'],facts] if band=='L' else [kind,p['study'],band,facts]
+        elif kind=='study' and 'github' in p:
+            body,dedup=code_study(p)
         else:
             fields=dict(schema[kind])
             if kind=='study' and 'scope' in p:
@@ -59,13 +99,12 @@ def save(p):
                 e.require(low<=len(body[k])<=high and not any(ord(ch)<32 and ch!='\n' for ch in body[k]))
             u=urlsplit(body['source'])
             e.require(u.scheme=='https' and u.hostname and not u.username and not any(x.isspace() for x in body['source']))
-            norm=lambda x:''.join(unicodedata.normalize('NFKC',x).casefold().split())
             if kind=='study':
                 e.require('scope' in body or body['star'] in stars)
-                dedup=[kind,body.get('star') or norm(body['scope']),norm(body['prediction'])]
+                dedup=[kind,body.get('star') or normalize(body['scope']),normalize(body['prediction'])]
             else:
                 e.require(body['stance'] in ['support','challenge','unclear'])
-                dedup=[kind,body['study'],norm(body['finding'])]
+                dedup=[kind,body['study'],normalize(body['finding'])]
         key=hashlib.sha256(e.dump(dedup)).hexdigest()
         ident=uuid.uuid4().hex[:16]
         new=con.execute('insert or ignore into research values(?,?,?)',(ident,key,json.dumps(dict(body,id=ident),ensure_ascii=False))).rowcount

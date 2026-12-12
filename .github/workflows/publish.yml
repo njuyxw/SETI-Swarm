@@ -1,0 +1,75 @@
+name: Publish SETI Swarm
+on:
+  push:
+    branches: [main]
+  issues:
+    types: [opened, edited, closed, reopened, deleted, transferred, labeled, unlabeled]
+  issue_comment:
+    types: [created, edited, deleted]
+  workflow_dispatch:
+
+permissions: {}
+concurrency:
+  group: swarm-publication
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'njuyxw/SETI-Swarm' && !github.event.issue.pull_request
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Validate shared studies and build a static snapshot
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 -B -m unittest discover -s tests
+          python3 -B publish.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: static-site
+          path: dist/pages/
+          retention-days: 1
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: public
+      - uses: actions/download-artifact@v4
+        with:
+          name: static-site
+          path: snapshot
+      - name: Update the Pages publishing branch
+        working-directory: public
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          rsync -a --delete --exclude=.git --exclude=.nojekyll ../snapshot/ ./
+          touch .nojekyll
+          git add -A
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "Refresh SETI Swarm snapshot"
+            git push origin HEAD:gh-pages
+          elif [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
+            exit 0
+          fi
+          # A push with GITHUB_TOKEN does not itself initiate a Pages build.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
