@@ -30,7 +30,7 @@ def build():
     html = read('index.html').replace('<link rel="stylesheet" href="style.css">',
                                       '<style>' + read('style.css') + '</style>')
     scripts = []
-    for name in ('catalog.js', 'app.js', 'targets.js', 'map.js'):
+    for name in ('catalog.js', 'i18n.js', 'app.js', 'targets.js', 'map.js'):
         html = html.replace(f'<script defer src="{name}"></script>', '')
         script = read(name)
         if name == 'app.js':

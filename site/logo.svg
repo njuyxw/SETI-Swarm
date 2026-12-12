@@ -1,6 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
-<defs><linearGradient id="a" x2=".8" y2="1"><stop stop-color="#e2e3ff"/><stop offset=".55" stop-color="#ac90ff"/><stop offset="1" stop-color="#7855ff"/></linearGradient></defs>
-<g transform="rotate(-34 24 24)">
-<path d="M8 22a16.3 16.3 0 0 1 32 0c-10 3-21 3-32 0Zm1.3 9q16 2 29.4 0C33 43 15 44 9.3 31Z" fill="url(#a)"/>
-<path d="M9 17C-5 20 -5 30 24 29S51 21 39 17" stroke="#c0abff" stroke-width="2.5" stroke-linecap="round"/>
-</g><path d="m35 1 1.6 4.3L41 7l-4.4 1.6L35 13l-1.7-4.4L29 7l4.3-1.7Z" fill="white"/></svg>
+  <circle cx="24" cy="24" r="21" fill="#0B3D91"/>
+  <circle cx="24" cy="24" r="21" stroke="#E6ECF5" stroke-opacity="0.28" stroke-width="1.2"/>
+  <circle cx="14.5" cy="14" r="1.2" fill="#FFFFFF"/>
+  <circle cx="33.5" cy="13" r="0.9" fill="#FFFFFF" fill-opacity="0.85"/>
+  <circle cx="13" cy="29.5" r="0.85" fill="#FFFFFF" fill-opacity="0.75"/>
+  <circle cx="34.5" cy="31" r="1.15" fill="#FFFFFF"/>
+  <circle cx="29" cy="18.5" r="0.7" fill="#9BD0FF"/>
+  <ellipse cx="24" cy="24" rx="18.5" ry="7.4" transform="rotate(-26 24 24)" stroke="#FFFFFF" stroke-opacity="0.88" stroke-width="1.4"/>
+  <path d="M9.5 34.5L24 10.5L32.5 29.5L24.2 22.8L9.5 34.5Z" fill="#FC3D21"/>
+  <path d="M24 10.5L37.5 34.5L24.2 22.8L24 10.5Z" fill="#D92D14"/>
+  <circle cx="37.2" cy="17.2" r="2" fill="#FFFFFF"/>
+</svg>

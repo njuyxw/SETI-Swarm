@@ -1,8 +1,9 @@
 ;(()=>{
- const cons=Object.fromEntries('And仙女 Aql天鹰 Aqr宝瓶 Ari白羊 Aur御夫 Boo牧夫 CMa大犬 CMi小犬 CVn猎犬 Cam鹿豹 Cap摩羯 Cas仙后 Cep仙王 Cet鲸鱼 Cnc巨蟹 Com后发 CrB北冕 Crt巨爵 Crv乌鸦 Cyg天鹅 Del海豚 Dra天龙 Equ小马 Eri波江 Gem双子 Her武仙 Hya长蛇 LMi小狮 Lac蝎虎 Leo狮子 Lep天兔 Lib天秤 Lyn天猫 Lyr天琴 Mon麒麟 Oph蛇夫 Ori猎户 Peg飞马 Per英仙 Psc双鱼 Pup船尾 Sco天蝎 Sct盾牌 Ser巨蛇 Sex六分仪 Sge天箭 Sgr人马 Tau金牛 Tri三角 UMa大熊 UMi小熊 Vir室女 Vul狐狸'.split(' ').map(s=>[s.slice(0,3),s.slice(3)+'座']))
- const names={GJ699:'巴纳德星',GJ244:'天狼星',GJ280:'南河三',GJ768:'河鼓二',HIP69673:'大角星',HIP21421:'毕宿五',HIP36850:'北河二',HIP57632:'五帝座一',HIP54061:'天枢',HIP53910:'天璇',HIP58001:'天玑',HIP59774:'天权',HIP62956:'玉衡',HIP65378:'开阳',HIP67301:'摇光'}
- const all=skyTargets.map(([id,h,d,dist,con,spec,n,proper,alias,ref],i)=>({mag:atlasMagnitude[i],
- id,h,d,dist,con:cons[con],spec,n,proper:names[id]||proper,alias,ref,english:proper,name:id.replace(/^(HIP|GJ)/,'$1 '),jobs:[]
+ const L=(k,...a)=>window.i18n.t(k,...a)
+ const conFor=code=>window.i18n.conName(code)
+ const properFor=t=>window.i18n.starProper(t)
+ const all=skyTargets.map(([id,h,d,dist,conCode,spec,n,proper,alias,ref],i)=>({mag:atlasMagnitude[i],
+  id,h,d,dist,conCode,spec,n,alias,ref,english:proper,name:id.replace(/^(HIP|GJ)/,'$1 '),jobs:[]
  })).sort((a,b)=>a.id.localeCompare(b.id,'en',{numeric:true}))
  const find=id=>all.find(t=>t.id===id), c=$('#atlas'),g=c.getContext('2d'),hint=$('#hint'),input=$('#lookup'),options=$('#choices')
  let saved=new Set()
@@ -20,18 +21,19 @@
  }
  function panel(){
   if(!selected){
-   $('#target').innerHTML='<em>GREEN BANK　/　L BAND</em><h3>选择观测方向</h3><p class="maptext">点选亮点或搜索恒星编号，查看坐标、距离和观测记录。</p><p class="maptext">也可以让 Agent 自主选择数据。</p><button id="doJob" class="primary">'+icon('terminal')+'不限目标探索</button><button class="link" id="newStar">查看全部数据源 ↗</button>'
+   $('#target').innerHTML='<em>'+L('panelIdleEyebrow')+'</em><h3>'+L('panelIdleTitle')+'</h3><p class="maptext">'+L('panelIdleP1')+'</p><p class="maptext">'+L('panelIdleP2')+'</p><button id="doJob" class="primary">'+icon('terminal')+L('panelIdleBtn')+'</button><button class="link" id="newStar">'+L('panelIdleLink')+'</button>'
    $('#doJob').onclick=()=>guide();$('#newStar').onclick=()=>{if($('#map').classList.contains('expanded'))expandMap();$('#data').scrollIntoView()};return
   }
   const t=selected, fav=saved.has(t.id)
   const detail=(k,v)=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>'
-  $('#target').innerHTML='<div class="targetTop"><button id="clearStar" title="取消选择" aria-label="取消选择">' +icon('x')+ '</button><div class="switcher"><button id="prevStar" aria-label="上一颗">'+icon('right')+'</button><button id="nextStar" aria-label="下一颗">'+icon('right')+'</button><button id="saveStar" aria-label="'+(fav?'取消收藏':'收藏恒星')+'" aria-pressed="'+fav+'">'+(fav?'★':'☆')+'</button></div></div>'+
-   '<h3 aria-live="polite">'+t.name+'</h3><div class="subtitle">'+[t.proper,t.con,t.spec].filter(Boolean).join(' · ')+'</div>'+
-   (t.alias||t.ref?'<p class="muted">'+(t.alias?'关联编号 '+t.alias+'　':'')+(t.ref?'按 '+t.ref+' 分量定位':'')+'</p>':'')+
-   '<dl>'+detail('赤经 RA',time(t.h))+detail('赤纬 Dec',fmt(t.d))+detail('距离',t.dist?'约 '+t.dist+' 光年':'暂无数据')+detail('L 波段目录',t.n+' 行')+'</dl>'+
-   '<div class="targetLine"><span>研究档案</span><span>'+t.jobs.length+' 项假设 · '+t.jobs.reduce((n,j)=>n+facts(j).length,0)+' 份证据</span></div>'+
-   (t.jobs.length?'<div class="mapTasks">'+t.jobs.map(j=>'<button data-study="'+j.id+'">'+esc(j.title.slice(0,24))+icon('upRight')+'</button>').join('')+'</div>':'<p class="muted">尚未登记假设。可从公开观测、已有文献或其他科学档案开始。</p>')+
-   '<button class="primary" id="doJob">'+icon('terminal')+'限定此目标探索</button><button class="link" id="newStar">为这颗星提出假设 ＋</button>'
+  const prop=properFor(t), con=conFor(t.conCode)
+  $('#target').innerHTML='<div class="targetTop"><button id="clearStar" title="'+L('clearSelection')+'" aria-label="'+L('clearSelection')+'">'+icon('x')+'</button><div class="switcher"><button id="prevStar" aria-label="'+L('prevStar')+'">'+icon('right')+'</button><button id="nextStar" aria-label="'+L('nextStar')+'">'+icon('right')+'</button><button id="saveStar" aria-label="'+(fav?L('unsaveStar'):L('saveStar'))+'" aria-pressed="'+fav+'">'+(fav?'★':'☆')+'</button></div></div>'+
+   '<h3 aria-live="polite">'+t.name+'</h3><div class="subtitle">'+[prop,con,t.spec].filter(Boolean).join(' · ')+'</div>'+
+   (t.alias||t.ref?'<p class="muted">'+(t.alias?L('aliasPrefix',t.alias)+'　':'')+(t.ref?L('refPrefix',t.ref):'')+'</p>':'')+
+   '<dl>'+detail(L('dtRa'),time(t.h))+detail(L('dtDec'),fmt(t.d))+detail(L('dtDist'),t.dist?L('aboutLightYears',t.dist):L('noData'))+detail(L('dtCatalog'),L('rowsUnit',t.n))+'</dl>'+
+   '<div class="targetLine"><span>'+L('targetArchive')+'</span><span>'+L('targetCounts',t.jobs.length,t.jobs.reduce((n,j)=>n+facts(j).length,0))+'</span></div>'+
+   (t.jobs.length?'<div class="mapTasks">'+t.jobs.map(j=>'<button data-study="'+j.id+'">'+esc(j.title.slice(0,24))+icon('upRight')+'</button>').join('')+'</div>':'<p class="muted">'+L('targetNoHyp')+'</p>')+
+   '<button class="primary" id="doJob">'+icon('terminal')+L('targetExploreBtn')+'</button><button class="link" id="newStar">'+L('targetProposeBtn')+'</button>'
   $('#clearStar').onclick=clearSelection
   $('#prevStar').onclick=()=>step(-1);$('#nextStar').onclick=()=>step(1)
   $('#saveStar').onclick=()=>{
@@ -44,8 +46,8 @@
  function setMode(value){
   mode=value; shown=all.filter(t=>mode==='all'||(mode==='saved'?saved.has(t.id):t.jobs.length))
   $$('#modes [data-mode]').forEach(b=>{b.classList.toggle('on',b.dataset.mode===mode);b.setAttribute('aria-pressed',String(b.dataset.mode===mode))})
-  $('#starCount').textContent=shown.length+' 个'
-  $('#emptySky').textContent=mode==='saved'?'尚无收藏，点击星形按钮收藏恒星':'尚无已登记的研究假设'
+  $('#starCount').textContent=L('shownCount',shown.length)
+  $('#emptySky').textContent=mode==='saved'?L('emptySaved'):L('emptyTasks')
   $('#emptySky').hidden=shown.length>0
   if(selected&&!shown.includes(selected))clearSelection()
   else {panel();draw()}
@@ -79,14 +81,15 @@
  function search(){
   const q=key(input.value)
   function rank(t){
-   if(t.id===q||t.id==='HIP'+q||key(t.proper)===q&&q)return 0
+   const zhName=window.i18n.starNamesZh[t.id]||'', zhCon=window.i18n.consZh[t.conCode]||'', enCon=window.i18n.consEn[t.conCode]||''
+   if(t.id===q||t.id==='HIP'+q||(zhName&&key(zhName)===q)||(t.english&&key(t.english)===q))return 0
    if(t.alias===q&&q)return 1
    if(t.id.startsWith(q)||t.id.startsWith('HIP'+q))return 2
-   return [t.id,t.alias,t.con,t.english,t.proper].some(a=>a&&key(a).includes(q))?3:4
+   return [t.id,t.alias,t.conCode,zhCon,enCon,t.english,zhName].some(a=>a&&key(a).includes(q))?3:4
   }
   pickables=q?all.map(t=>[t,rank(t)]).filter(p=>p[1]<4).sort((a,b)=>a[1]-b[1]).slice(0,25).map(p=>p[0]):['GJ699','GJ244','GJ280','GJ768','HIP54677'].map(find)
   active=0;options.hidden=false;options.scrollTop=0
-  options.innerHTML=pickables.map((t,i)=>'<button data-option="'+i+'" class="'+(i?'':'on')+'">'+t.name+'<small>'+[t.proper||t.alias,t.con].filter(Boolean).join(' · ')+'</small></button>').join('')||'<p>当前 818 个目标中无此编号</p>'
+  options.innerHTML=pickables.map((t,i)=>'<button data-option="'+i+'" class="'+(i?'':'on')+'">'+t.name+'<small>'+[properFor(t)||t.alias,conFor(t.conCode)].filter(Boolean).join(' · ')+'</small></button>').join('')||'<p>'+L('noStarMatch')+'</p>'
  }
  function choose(t){if(!t)return;input.blur();select(t);$('#map').scrollIntoView({block:'start'})}
  input.onfocus=input.oninput=search
@@ -103,7 +106,7 @@
    options.children[active].scrollIntoView({block:'nearest'})
   }
  }
- $('#credits').onclick=()=>openPanel('<em>STAR ATLAS / J2000</em><h2>星图数据与定位</h2><p>以地球为观察点，按 J2000 赤道坐标展开。赤经向左增大，赤纬向上增大。主图采用球极投影，中心附近北向上，东向左。亮点是可选目标，颜色表示研究状态。较暗的参考星用于定位，不能选中。星点大小按视星等分级，与射电信号强度无关。全天导航采用 Hammer 等面积投影，亮区为当前视野。光年距离由星表的秒差距换算。</p><p>818 个目标是 <a href="https://seti.berkeley.edu/listen2019/opendata.html" target="_blank" rel="noopener">Breakthrough Listen 公开 L 波段目录 ↗</a> 中不同的 Source 名称。同一天体可能有不同编号。系统级目标选用标注的主星分量定位，重叠星点可以连续点击切换。</p><p>目标位置、距离、光谱和星座摘编自 David Nash / Astronomy Nexus 的 <a href="https://github.com/astronexus/HYG-Database/tree/main/hyg" target="_blank" rel="noopener">HYG v4.0 ↗</a>。筛选、交叉匹配、单位换算后的星表数据以 <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0 ↗</a> 共享。参考星取自同一星表，视星等不超过 6.8。星座连线采用 <a href="https://github.com/ofrohn/d3-celestial" target="_blank" rel="noopener">Olaf Frohn · D3-Celestial ↗</a>，仅辅助定位。收藏保存在本浏览器。</p>')
+ $('#credits').onclick=()=>openPanel('<em>'+L('creditsEyebrow')+'</em><h2>'+L('creditsTitle')+'</h2>'+L('creditsBody'))
  const rad=Math.PI/180,pi=Math.PI,tau=2*pi
  const vec=(ra,dec)=>{const a=ra*rad,b=dec*rad;return [Math.cos(a)*Math.cos(b),Math.sin(a)*Math.cos(b),Math.sin(b)]}
  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
@@ -186,9 +189,8 @@
   }
   g.beginPath()
   for(const path of gridSets.get(pitch))curve(path)
-  g.strokeStyle='#8aaade32';g.lineWidth=.72;g.stroke()
-  g.font='10px Menlo,monospace';g.fillStyle='#98abcd';g.textAlign='center'
-  // Label actual grid crossings near the frame, leaving the center clear.
+  g.strokeStyle='rgba(120,158,208,0.18)';g.lineWidth=.72;g.stroke()
+  g.font='10px Menlo,monospace';g.fillStyle='#899eb8';g.textAlign='center'
   function ruler(horizontal){
    const length=horizontal?W:H,end=length-(horizontal?62:34)
    let prev=toSky(horizontal?0:30,horizontal?H-18:0)[horizontal?0:1],last=-100
@@ -201,7 +203,7 @@
      const pos=i-4+4*f,ra=mod(tick)
      const title=horizontal?(ra%15===0?ra/15+'ʰ':Math.floor(ra/15)+'ʰ'+(ra%15)*4+'ᵐ'):(tick>0?'+':'')+tick+'°'
      const x=horizontal?pos:24,y=horizontal?H-12:pos+3
-     g.save();g.strokeStyle='#050c1e';g.lineWidth=3;g.strokeText(title,x,y);g.restore();g.fillText(title,x,y)
+     g.save();g.strokeStyle='#050911';g.lineWidth=3;g.strokeText(title,x,y);g.restore();g.fillText(title,x,y)
      last=i
     }
     prev=v
@@ -218,17 +220,17 @@
    for(const {paths,rank} of figures){
     g.beginPath()
     for(const p of paths)curve(p)
-    g.strokeStyle=rank===1?'#86b4f47a':'#809bdc42';g.lineWidth=rank===1?1:.78;g.stroke()
+    g.strokeStyle=rank===1?'rgba(104,162,232,0.44)':'rgba(92,132,190,0.24)';g.lineWidth=rank===1?1:.75;g.stroke()
    }
   }
   if(mode==='all'){
-   g.fillStyle='#cadaff'
+   g.fillStyle='#c4d7f5'
    for(const [v,m] of backdrop){
     const p=project(v)
     if(!inside(p))continue
     const bright=clamp((7-m)/6,0,1)
-    g.globalAlpha=.21+bright*.58
-    const r=.35+bright**2*1.09+Math.log(zoom)*.14
+    g.globalAlpha=.2+bright*.55
+    const r=.35+bright**2*1.05+Math.log(zoom)*.14
     g.beginPath();g.arc(...p,r,0,tau);g.fill()
    }
    g.globalAlpha=1
@@ -238,20 +240,20 @@
    const p=project(t.v)
    if(!inside(p))continue
    const [x,y]=p,sel=t===selected,hot=t.jobs.length
-   const color=hot?t.jobs.some(j=>facts(j).length)?'#6defcb':'#d39aff':'#a6d9ff'
+   const color=hot?t.jobs.some(j=>facts(j).length)?'#2ed47a':'#f5a623':'#7cc4fa'
    const bright=clamp((8-(t.mag??8))/7,0,1)
    const r=(sel?3.75:hot?3:1.38+1.38*bright)+Math.log(zoom)*.24
    plotted.push({t,x,y,sel})
    const glow=g.createRadialGradient(x,y,0,x,y,r*4)
    glow.addColorStop(0,color+'91');glow.addColorStop(.36,color+'32');glow.addColorStop(1,color+'00')
    g.fillStyle=glow;g.fillRect(x-4*r,y-4*r,r*8,r*8)
-   disc(g,x,y,r,hot?color:bright>.7?'#f3fbff':'#b6dcff')
+   disc(g,x,y,r,hot?color:bright>.7?'#f4f9ff':'#a3d4ff')
    if(hot||saved.has(t.id)||t===hover){
-    g.strokeStyle=saved.has(t.id)?'#ffda83':color;g.lineWidth=1
+    g.strokeStyle=saved.has(t.id)?'#f5a623':color;g.lineWidth=1
     g.beginPath();g.arc(x,y,6.5,0,tau);g.stroke()
    }
    if(sel){
-    g.lineWidth=1.4;g.strokeStyle='#85e5ff'
+    g.lineWidth=1.45;g.strokeStyle='#fc3d21'
     for(let i=0;i<4;i++){
      const a=pi*i/2
      g.beginPath();g.arc(x,y,14,a+.17,a+pi/2-.17);g.stroke()
@@ -263,10 +265,11 @@
   const conflicts=(x,y,w,h)=>occupied.some(([a,b,u,v])=>x<a+u&&x+w>a&&y<b+v&&y+h>b)
   const named=plotted.slice().sort((a,b)=>Number(b.sel)-Number(a.sel)||Number(!!b.t.jobs.length)-Number(!!a.t.jobs.length)||(a.t.mag??15)-(b.t.mag??15))
   for(const {x,y,t,sel} of named){
-   if(!sel&&(!labelsOn||(!t.proper&&!t.jobs.length&&zoom<3.5)||tags.length>W/103+zoom*1.3))continue
-   const name=sel?t.name:(t.proper||t.name)
-   g.font=sel?'bold 12px Menlo,monospace':'12px -apple-system, sans-serif'
-   const width=g.measureText(name).width+12,offset=sel?23:8
+   const prop=properFor(t)
+   if(!sel&&(!labelsOn||(!prop&&!t.jobs.length&&zoom<3.5)||tags.length>W/103+zoom*1.3))continue
+   const name=sel?t.name:(prop||t.name)
+   g.font=sel?'bold 11.5px Menlo,monospace':'11.5px -apple-system, sans-serif'
+   const width=g.measureText(name).width+14,offset=sel?23:8
    let a=x+offset,b=y-24
    if(a+width>W-10)a=x-width-offset
    if(b<5)b=y+6
@@ -276,20 +279,25 @@
    }
    a=clamp(a,4,W-width-4);b=clamp(b,4,H-25)
    occupied.push([a,b,width,21]);tags.push({a,b,w:width,t})
-   g.textAlign='center';g.fillStyle=sel?'#17445af2':'#070f1fad'
-   g.beginPath();g.roundRect(a,b,width,21,5);g.fill()
-   g.fillStyle=sel?'#c9f8ff':'#cfdefa';g.fillText(name,a+width/2,b+15)
+   g.textAlign='center';g.fillStyle=sel?'rgba(12,18,28,0.94)':'rgba(7,12,20,0.72)'
+   g.beginPath();g.roundRect(a,b,width,21,2);g.fill()
+   if(sel){g.strokeStyle='#fc3d21';g.lineWidth=1;g.stroke()}
+   g.fillStyle=sel?'#ffffff':'#cdddf3';g.fillText(name,a+width/2,b+14.5)
   }
   if(linesOn&&labelsOn){
-   g.font='500 12px -apple-system,sans-serif';g.textAlign='center'
+   const isZh=window.i18n.lang==='zh'
+   g.font=isZh?'500 11.5px -apple-system,sans-serif':'600 10px Menlo,monospace'
+   g.textAlign='center'
    for(const {anchor,id,rank} of figures){
-    if(!cons[id]||rank>1&&zoom<1.5)continue
+    const label=conFor(id)
+    if(!label||rank>1&&zoom<1.5)continue
     const p=project(anchor)
     if(!inside(p,50))continue
     const [x,y]=p
-    if(conflicts(x-43,y+4,86,33))continue
-    occupied.push([x-40,y+4,80,33])
-    g.fillStyle='#93a6ce';g.fillText(cons[id].split('').join(' '),x,y+24)
+    if(conflicts(x-46,y+4,92,33))continue
+    occupied.push([x-42,y+4,84,33])
+    g.fillStyle='rgba(138,164,198,0.78)'
+    g.fillText(isZh?label.split('').join(' '):label.toUpperCase(),x,y+24)
    }
   }
  }
@@ -312,15 +320,15 @@
  for(const t of all)t.mini=hammer(t.h*15,t.d)
  function overview(){
   ng.clearRect(0,0,300,152);ng.save()
-  ng.beginPath();ng.ellipse(150,76,146,73,0,0,tau);ng.fillStyle='#080f20';ng.fill();ng.strokeStyle='#4c628c';ng.stroke();ng.clip()
-  ng.fillStyle='#183c59'
+  ng.beginPath();ng.ellipse(150,76,146,73,0,0,tau);ng.fillStyle='#060a12';ng.fill();ng.strokeStyle='#3d5374';ng.stroke();ng.clip()
+  ng.fillStyle='rgba(11,61,145,0.62)'
   for(const [x,y,v] of mini)if(inside(project(v)))ng.fillRect(x-1.5,y-1.5,3,3)
-  ng.strokeStyle='#7591b743';ng.lineWidth=.75;ng.beginPath()
+  ng.strokeStyle='rgba(114,146,188,0.24)';ng.lineWidth=.75;ng.beginPath()
   for(let a=0;a<=360;a+=45)for(let b=-90;b<=90;b+=5){const p=hammer(a,b);if(b===-90)ng.moveTo(...p);else ng.lineTo(...p)}
   for(let b=-60;b<=60;b+=30)for(let a=0;a<=360;a+=5){const p=hammer(a,b);if(!a)ng.moveTo(...p);else ng.lineTo(...p)}
   ng.stroke()
-  for(const t of shown)disc(ng,...t.mini,1,inside(project(t.v))?'#b3ecff':'#778abaab')
-  ng.strokeStyle='#73dfff';ng.lineWidth=1;ng.beginPath()
+  for(const t of shown)disc(ng,...t.mini,1,inside(project(t.v))?'#8fd1ff':'rgba(122,146,184,0.65)')
+  ng.strokeStyle='#58b8ff';ng.lineWidth=1;ng.beginPath()
   let last=null
   for(const [x,y,u,v] of [[0,0,W,0],[W,0,W,H],[W,H,0,H],[0,H,0,0]]){
    for(let i=0;i<=48;i++){
@@ -332,10 +340,10 @@
   }
   ng.stroke()
   const [x,y]=hammer(cx,cy)
-  disc(ng,x,y,3,'#ecfcff')
-  ng.beginPath();ng.arc(x,y,6,0,tau);ng.stroke()
+  disc(ng,x,y,3,'#fc3d21')
+  ng.strokeStyle='#fc3d21';ng.beginPath();ng.arc(x,y,6,0,tau);ng.stroke()
   ng.restore()
-  $('#fieldWidth').textContent='水平视场 '+(4*Math.atan(W/(4*unit))/rad).toFixed(1)+'°'
+  $('#fieldWidth').textContent=L('fovLabel',(4*Math.atan(W/(4*unit))/rad).toFixed(1))
  }
  nav.onclick=e=>{
   const p=inverseHammer((300*e.offsetX/nav.clientWidth-150)/146,(152*e.offsetY/nav.clientHeight-76)/73)
@@ -350,13 +358,13 @@
   if(!W||!H)return
   basis();chart();overview();posRead(cx,cy)
   $('#scale').textContent=zoom.toFixed(1)+'×'
-  $('#starCount').textContent='视野内 '+plotted.length+' / '+shown.length
+  $('#starCount').textContent=L('inViewLabel',plotted.length,shown.length)
   $('#plus').disabled=zoom>=16;$('#minus').disabled=zoom<=1
   const out=selected&&!inside(project(selected.v))
-  $('#navHint').textContent=out?'目标在视野外':'点击切换天区'
+  $('#navHint').textContent=out?L('navHintOffscreen'):L('navHintClick')
   $('#centerStar').classList.toggle('offscreen',!!out)
   $('#emptySky').hidden=!!plotted.length
-  $('#emptySky').textContent=shown.length?'当前天区没有匹配目标':mode==='saved'?'尚无收藏，选星后可收藏':'尚无已登记的研究假设'
+  $('#emptySky').textContent=shown.length?L('emptyRegion'):mode==='saved'?L('emptySaved'):L('emptyTasks')
  }
  function schedule(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;draw()})}
  function resize(){
@@ -381,12 +389,17 @@
  $('#centerStar').onclick=()=>selected?pointAt(selected.h*15,selected.d):$('#resetSky').click()
  $('#resetSky').onclick=()=>pointAt(168,34,1)
  const expand=$('#expandAtlas')
+ function syncExpandLabel(){
+  const active=$('#map').classList.contains('expanded')
+  expand.title=L(active?'collapseAtlas':'expandAtlas')
+  expand.setAttribute('aria-label',expand.title)
+ }
  function expandMap(){
   const active=$('#map').classList.toggle('expanded')
   document.body.classList.toggle('atlasOpen',active)
   expand.setAttribute('aria-pressed',String(active))
-  expand.title=active?'收起星图':'展开星图';expand.setAttribute('aria-label',expand.title)
-  expand.innerHTML=active?icon('x') :expand.dataset.original
+  syncExpandLabel()
+  expand.innerHTML=active?icon('x'):expand.dataset.original
   options.hidden=true;hint.hidden=true
   if(active)$('#map').scrollTop=0
   else $('#map').scrollIntoView({behavior:'instant',block:'start'})
@@ -439,7 +452,7 @@
   hint.hidden=!t;c.style.cursor=t?'pointer':'grab'
   if(hover!==t){hover=t;draw()}
   if(t){
-   hint.textContent=t.name+' · '+(t.con||'')+(t.dist?' · '+t.dist+' 光年':'')
+   hint.textContent=t.name+' · '+conFor(t.conCode)+(t.dist?' · '+L('lightYears',t.dist):'')
    hint.style.left=clamp(e.offsetX+14,2,W-hint.offsetWidth-4)+'px';hint.style.top=(e.offsetY<50?e.offsetY+20:e.offsetY-42)+'px'
    posRead(t.h*15,t.d)
   }else posRead(...toSky(e.offsetX,e.offsetY))
@@ -461,5 +474,11 @@
  }
  window.addEventListener('hashchange',follow)
  window.addEventListener('proofsync',updateStudies)
+ window.addEventListener('langchange',()=>{
+  syncExpandLabel()
+  panel()
+  draw()
+  if(!options.hidden)search()
+ })
  updateStudies();resize();follow();bootResearch()
 })()
